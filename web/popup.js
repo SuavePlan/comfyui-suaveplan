@@ -179,7 +179,7 @@ async function openPopup() {
     $('[data-key-line]').textContent = keyLine(state)
     $('[data-encrypts-line]').textContent = encryptsLine(state)
     $('[data-folder-note]').hidden = folderEnabled(state)
-    $('[data-folder-controls]').hidden = !folderEnabled(state)
+    $('[data-folder-controls]').disabled = !folderEnabled(state)
     // the folder box starts as the output folder, each time the popup opens
     if (folderEnabled(state) && !box('folder').value && !filling) {
       filling = true
@@ -259,9 +259,9 @@ async function openPopup() {
     const { found } = await request(`folder?${new URLSearchParams({ action, folder, subfolders: Number(subfolders) })}`)
     if (!found.count) return nothingToChange({ action, found, limitMb: settings.max_mb })
     const password = await ask(confirmation({ action, folder: found.folder, found, hideNames: settings.hide_names,
-      limitMb: settings.max_mb }), `${action[0].toUpperCase()}${action.slice(1)}`)
+      limitMb: settings.max_mb }), `${action[0].toUpperCase()}${action.slice(1)}`, action === 'decrypt')
     if (password === null) return
-    await request('folder', { action, password, folder, subfolders })
+    await request('folder', { action, password: password === true ? '' : password, folder, subfolders })
     return followFolderJob()
   }
 

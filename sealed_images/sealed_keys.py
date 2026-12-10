@@ -189,7 +189,7 @@ def is_unlocked():
     return unlocked is not None
 
 
-def _unlocked_key():
+def unlocked_key():
     if not is_unlocked():
         raise Locked("The SuavePlan private key is locked. Press \"Unlock key\" on SuavePlan Load Image.")
     return unlocked
@@ -197,17 +197,17 @@ def _unlocked_key():
 
 def unlocked_public_key():
     """The public key of the unlocked private key, which says whose files are whose."""
-    return bytes(_unlocked_key().public_key)
+    return bytes(unlocked_key().public_key)
 
 
 def open_file(sealed):
     """The picture in a sealed file, as parsed by sealed_file.parse."""
-    return sealed_file.open_image(sealed, _unlocked_key())
+    return sealed_file.open_image(sealed, unlocked_key())
 
 
 def open_info(sealed):
-    return sealed_file.open_info(sealed, _unlocked_key())
+    return sealed_file.open_info(sealed, unlocked_key())
 
 
 def open_thumbnail(sealed):
-    return sealed_file.open_thumbnail(sealed, _unlocked_key())
+    return sealed_file.open_thumbnail(sealed, unlocked_key())

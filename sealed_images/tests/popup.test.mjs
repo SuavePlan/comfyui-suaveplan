@@ -37,13 +37,13 @@ const FOUND = { count: 214, bytes: 3.2 * 1024 ** 3, extensions: { mp4: 4, png: 1
 test('an encrypt says how much, where, what is left out and what happens to the names', () => {
   assert.equal(confirmation({ action: 'encrypt', folder: 'D:\\Pics', found: FOUND, hideNames: true, limitMb: 500 }),
     'Encrypt 214 files (3.2 GB) in D:\\Pics: png 180, webp 30, mp4 4. 2 files over 500 MB will be skipped. ' +
-    'File names will be hidden. Type your password to go ahead.')
+    'File names will be hidden.')
 })
 
 test('an encrypt leaves out what does not apply', () => {
   const found = { count: 1, bytes: 1536, extensions: { png: 1 }, over_limit: 0 }
   assert.equal(confirmation({ action: 'encrypt', folder: 'D:\\Pics', found, hideNames: false, limitMb: 500 }),
-    'Encrypt 1 file (1.5 KB) in D:\\Pics: png 1. Type your password to go ahead.')
+    'Encrypt 1 file (1.5 KB) in D:\\Pics: png 1.')
   assert.match(confirmation({ action: 'encrypt', folder: 'x', found: { ...found, over_limit: 1 }, hideNames: false, limitMb: 5 }),
     /1 file over 5 MB will be skipped\./)
 })
@@ -58,9 +58,9 @@ test('a decrypt names the folder, has no types, and says what another key leaves
 test('an upgrade says it renews the files and what happens to the names, and has nothing to do with another key', () => {
   const found = { count: 3, bytes: 1536, extensions: {}, over_limit: 0, other_key: 2, old_format: 3 }
   assert.equal(confirmation({ action: 'upgrade', folder: 'D:\\Pics', found, hideNames: true, limitMb: 500 }),
-    'Upgrade 3 files (1.5 KB) in D:\\Pics to the current format. File names will be hidden. Type your password to go ahead.')
+    'Upgrade 3 files (1.5 KB) in D:\\Pics to the current format. File names will be hidden.')
   assert.equal(confirmation({ action: 'upgrade', folder: 'D:\\Pics', found, hideNames: false, limitMb: 500 }),
-    'Upgrade 3 files (1.5 KB) in D:\\Pics to the current format. Type your password to go ahead.')
+    'Upgrade 3 files (1.5 KB) in D:\\Pics to the current format.')
 })
 
 test('says what was left out when there is nothing to change', () => {

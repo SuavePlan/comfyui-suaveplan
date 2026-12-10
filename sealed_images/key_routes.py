@@ -144,8 +144,14 @@ async def folder_state(request):
 async def change_folder(request):
     typed = await request.json()
     action = typed["action"]
-    # proves the password, and is the key that decrypts, or that must open what gets encrypted
-    key = await asyncio.to_thread(sealed_keys.private_key, typed["password"])
+    if action == "decrypt":
+        # what is decrypted is left readable, so it takes the password even with the key unlocked
+        key = await asyncio.to_thread(sealed_keys.private_key, typed["password"])
+    elif sealed_keys.is_unlocked():
+        key = sealed_keys.unlocked_key()
+    else:
+        return error(LOCKED, 423)
+    # the key that decrypts, or that must open what gets encrypted
     public_key = bytes(key.public_key)
     if action != "decrypt" and sealed_keys.public_key() != base64.b64encode(public_key).decode():
         return error("Encrypting and upgrading need the public key that belongs to your private key. Press Set public key "

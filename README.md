@@ -25,6 +25,8 @@ The only requirement is PyNaCl. Restart ComfyUI.
 | [Random Line](#suaveplan-random-line) | One line of a text, chosen by the seed |
 | [Lora Stack](#suaveplan-lora-stack) | A list of LoRAs with a strength each |
 | [Lora Apply](#suaveplan-lora-apply) | Applies one of several LoRA stacks to a model, chosen by the seed |
+| [Mask Image Color](#suaveplan-mask-image-color) | Makes the pixels of one colour transparent |
+| [Luminance Difference](#suaveplan-luminance-difference) | Shows where two pictures differ in brightness |
 | [Load Image](#suaveplan-load-image) | Loads a picture, encrypted or not |
 | [Save Image](#suaveplan-save-image) | Saves pictures encrypted to your public key |
 | [Debug](#suaveplan-debug) | Shows every `{{variable}}` the connected nodes offer |
@@ -104,6 +106,34 @@ Connect a stack to add to it.
 
 The seed counts through the connected stacks from the top and wraps around, and the chosen stack's LoRAs are applied to the model one after another. With `lora_stack_enabled` off, or no stack connected, the model passes through and `enabled` is off. Only the model is patched, not the CLIP.
 
+### SuavePlan Mask Image Color
+
+Makes every pixel of one colour transparent, such as a plain white or green background.
+
+- **Inputs:** `image`, `color`, and `tolerance`: how far red, green and blue may each be from the colour, from 0 (that exact colour only) to 255. It starts at 10.
+- **Outputs:** `image`, now with transparency, and `mask`, which marks the transparent pixels.
+
+The colour can be typed in any of these ways:
+
+| As | For example |
+|---|---|
+| A name | `red`, `white`, `cornflower blue` |
+| Hex | `#ff0000`, `#f00`, `ff0000`, `0xff0000` |
+| Red, green and blue | `255, 0, 0`, `255 0 0`, `(255, 0, 0)`, `rgb(255, 0, 0)` |
+| Percentages or fractions | `100%, 0%, 0%`, `1.0, 0.0, 0.0` |
+| Hue | `hsl(0, 100%, 50%)`, `hsv(0, 100%, 100%)` |
+
+Names are the web's, so `green` is the darker `#008000` and `lime` is the pure `#00ff00`. An alpha in the colour is ignored. Save as PNG or WebP to keep the transparency, as JPG has none.
+
+### SuavePlan Luminance Difference
+
+Shows where two pictures differ in brightness: black where they match, and whiter the more they differ.
+
+- **Inputs:** `image1`, `image2`, and `invert`, which turns it round so that a match is white.
+- **Output:** `image`, in grey.
+
+Brightness is as the eye sees it, so two colours that look equally bright count as the same. `image2` is resized to the size of `image1`, with its edges cropped first if the shapes differ. Transparency is ignored. One picture can be compared with each picture of a batch.
+
 ### SuavePlan Load Image
 
 <img src="docs/images/load_image.png" alt="SuavePlan Load Image" width="420">
@@ -141,7 +171,7 @@ Save Image encrypts to a public key, and the matching private key is needed to o
 
 - **Session:** unlock with the password, lock again, and choose when it locks by itself: after a number of minutes, when all tabs are closed, or when ComfyUI restarts (the default). An unlocked key is only held in memory.
 - **Keys:** generate a pair, import a private key, change the password, or set a public key. A generated private key is shown once, to back up. It is stored locked by a password in `ComfyUI/user/__suaveplan/`, and the page is never sent it. A forgotten password can't be recovered: the pictures stay encrypted, and the folder has to be deleted by hand to start again.
-- **Folder:** (shown while the key is unlocked) encrypt or decrypt the pictures, videos and audio already in a folder and its subfolders. It works on an editable list of file types (pictures, video and audio to start with, never models or code) and skips files over a size limit. It refuses folders where it could do damage: the keys, the models, ComfyUI's install and user folders, system folders, a home folder itself and the top of a drive.
+- **Folder:** (greyed out until the key is unlocked) encrypt or decrypt the pictures, videos and audio already in a folder and its subfolders. It works on an editable list of file types (pictures, video and audio to start with, never models or code) and skips files over a size limit. Encrypting uses the open key, while decrypting asks for the password again. It refuses folders where it could do damage: the keys, the models, ComfyUI's install and user folders, system folders, a home folder itself and the top of a drive.
 
 While the key is unlocked, the picture button next to it opens the gallery: thumbnails of everything in the output folder and its subfolders. A thumbnail is kept inside each encrypted picture and video (a video's is its first frame), so a folder is shown without decrypting the files in full. A picture or video is decrypted in full, in memory, when it is chosen, and from there it can open its workflow or be deleted. Audio files show a speaker icon, play, and can open their workflow or be deleted. Whether a format plays depends on the browser. A video encrypted before videos had thumbnails is also decrypted to make one, when its tile is first shown.
 

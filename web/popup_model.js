@@ -48,7 +48,7 @@ export function confirmation({ action, folder, found, hideNames, limitMb }) {
   if (encrypt && found.over_limit) parts.push(`${files(found.over_limit)} over ${limitMb} MB will be skipped.`)
   if (action === 'decrypt' && found.other_key) parts.push(`${found.other_key} sealed with another key will be skipped.`)
   if (action !== 'decrypt' && hideNames) parts.push('File names will be hidden.')
-  parts.push('Type your password to go ahead.')
+  if (action === 'decrypt') parts.push('Type your password to go ahead.')
   return parts.join(' ')
 }
 

@@ -49,8 +49,8 @@ def lock_after(value):
     return ("POST", "/suaveplan/lock_after", {"lock_after": value})
 
 
-def change_folder(action, password, **more):
-    return ("POST", "/suaveplan/folder", {"action": action, "password": password, **more})
+def change_folder(action, **more):
+    return ("POST", "/suaveplan/folder", {"action": action, **more})
 
 
 def seal(data):
@@ -242,8 +242,9 @@ class FolderRoutesTest(TempKeysTest):
             more = {"folder": str(folder)} if folder else {}
             found = (await (await client.get("/suaveplan/folder", params={"action": action, "subfolders": int(subfolders),
                                                                           **more})).json())["found"]
-            response = await client.post("/suaveplan/folder", json={"action": action, "password": "pw",
-                                                                    "subfolders": subfolders, **more})
+            # only a decrypt is given the password
+            response = await client.post("/suaveplan/folder", json={"action": action, "subfolders": subfolders, **more,
+                                                                    **({"password": "pw"} if action == "decrypt" else {})})
             while (job := await (await client.get("/suaveplan/folder")).json())["running"]:
                 await asyncio.sleep(0.01)
             return found, response.status, job
@@ -321,7 +322,7 @@ class FolderRoutesTest(TempKeysTest):
     def test_a_refused_folder_is_400_with_its_reason(self):
         keys = str(sealed_keys.key_directory())
 
-        [(status, answer), (counted, count_answer)] = send(change_folder("encrypt", "pw", folder=keys),
+        [(status, answer), (counted, count_answer)] = send(change_folder("encrypt", folder=keys),
                                                            ("GET", f"/suaveplan/folder?action=encrypt&folder={keys}", None))
 
         self.assertEqual((status, answer), (400, {"error": folder_access.KEYS}))
@@ -348,9 +349,9 @@ class FolderRoutesTest(TempKeysTest):
             release.wait(10)
 
         async def run(client):
-            await client.post("/suaveplan/folder", json={"action": "encrypt", "password": "pw"})
+            await client.post("/suaveplan/folder", json={"action": "encrypt"})
             await asyncio.to_thread(started.wait, 10)
-            busy = await client.post("/suaveplan/folder", json={"action": "encrypt", "password": "pw"})
+            busy = await client.post("/suaveplan/folder", json={"action": "encrypt"})
             cancelled = await (await client.post("/suaveplan/folder/cancel")).json()
             release.set()
             while (job := await (await client.get("/suaveplan/folder")).json())["running"]:
@@ -380,9 +381,9 @@ class FolderRoutesTest(TempKeysTest):
         (self.pics / "x.png").write_bytes(b"hello")
         busy = comfy_server(queued=1)
 
-        [(status, _)] = send(change_folder("encrypt", "pw", folder=str(self.pics)), server=busy)
+        [(status, _)] = send(change_folder("encrypt", folder=str(self.pics)), server=busy)
         self.wait_for_the_job()
-        [(blocked, answer)] = send(change_folder("encrypt", "pw"), server=busy)
+        [(blocked, answer)] = send(change_folder("encrypt"), server=busy)
 
         self.assertEqual((status, blocked), (200, 409))
         self.assertIn("queue", answer["error"])
@@ -401,20 +402,38 @@ class FolderRoutesTest(TempKeysTest):
         self.assertEqual(status, 400)
         self.assertIn("exe", answer["error"])
 
-    def test_leaves_the_folder_alone_when_it_should(self):
-        self.assertEqual(send(change_folder("encrypt", "nope")), [(403, {"error": "Wrong password."})])
+    def test_encrypt_and_upgrade_use_the_unlocked_key_and_decrypt_asks_for_the_password(self):
+        sealed_keys.lock()
 
-        [(status, answer)] = send(change_folder("encrypt", "pw"), server=comfy_server(queued=1))
+        # a password cannot stand in for the unlocked key, and nothing is touched
+        locked = send(change_folder("encrypt"), change_folder("upgrade"), change_folder("encrypt", password="pw"))
+
+        self.assertEqual(locked, [(423, {"error": key_routes.LOCKED})] * 3)
+        self.assertEqual((self.output / "a.png").read_bytes(), b"hello")
+        self.assertFalse(key_routes.folder_job["running"])
+
+        sealed_keys.unlock("pw")
+        folder_settings.set_settings(hide_names=False)
+        send(change_folder("encrypt"))
+        self.wait_for_the_job()
+        self.assertTrue(is_sealed(self.output / "a.png"))
+
+        # an unlocked key does not stand in for the password of a decrypt either
+        self.assertEqual(send(change_folder("decrypt", password="nope")), [(403, {"error": "Wrong password."})])
+        self.assertTrue(is_sealed(self.output / "a.png"))
+
+    def test_leaves_the_folder_alone_when_it_should(self):
+        [(status, answer)] = send(change_folder("encrypt"), server=comfy_server(queued=1))
         self.assertEqual(status, 409)
         self.assertIn("queue", answer["error"])
 
         other = base64.b64encode(bytes(PrivateKey.generate().public_key)).decode()
         sealed_keys.save_keys(public_text=other, password="pw")
-        [(status, answer)] = send(change_folder("encrypt", "pw"))
+        [(status, answer)] = send(change_folder("encrypt"))
         self.assertEqual(status, 400)
         self.assertIn("public key", answer["error"])
         # an upgrade seals afresh to the stored public key too
-        [(status, answer)] = send(change_folder("upgrade", "pw"))
+        [(status, answer)] = send(change_folder("upgrade"))
         self.assertEqual(status, 400)
         self.assertIn("public key", answer["error"])
 
