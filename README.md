@@ -65,10 +65,10 @@ Empty strings are left out, so they leave no stray separator. A string of spaces
 
 <img src="docs/images/locale.png" alt="SuavePlan Locale" width="640">
 
-- **Inputs:** `continent` (all, Africa, Asia, Europe, North America, Oceania, South America), `country` (`all`, then that continent's countries from A to Z) and `seed`.
+- **Inputs:** `continent` (all, Africa, Antarctica, Asia, Europe, North America, Oceania, South America), `country` (`all`, then that continent's countries from A to Z) and `seed`.
 - **Outputs:** `pipe` with `continent`, `country` and `nationality` in it, and each of the three on its own.
 
-With `country` on `all`, the seed counts through the countries of the continent. The list is the 193 UN members and Vatican City, Palestine, Taiwan and Kosovo.
+With `country` on `all`, the seed counts through the countries of the continent. The expanded list can change the country picked by a saved seed. The list covers ISO 3166-1 countries and territories, Kosovo, and the four UK constituent countries. The nationality output is empty for entries without a single local demonym.
 
 ### SuavePlan Any Aspect Ratio
 

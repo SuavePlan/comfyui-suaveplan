@@ -51,6 +51,6 @@ class PackTest(unittest.TestCase):
 
         options = nodes["SuaveplanLocale"].INPUT_TYPES()["required"]["continent"][1]["options"]
         self.assertEqual([o["key"] for o in options],
-                         ["all", "Africa", "Asia", "Europe", "North America", "Oceania", "South America"])
+                         ["all", "Africa", "Antarctica", "Asia", "Europe", "North America", "Oceania", "South America"])
         for option in options:
             self.assertEqual(option["inputs"]["required"]["country"][1]["options"][0], "all")
