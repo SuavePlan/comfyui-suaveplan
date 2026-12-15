@@ -13,6 +13,8 @@ from . import sealed_file
 
 PUBLIC_KEY = "public.key"
 PRIVATE_KEY = "private.key"
+# the public key of the stored private key, in the clear so that it is known while that is locked
+OWN_KEY = "private.key.pub"
 LOCK_AFTER = "lock_after"
 # minutes from the unlocking, "tabs" for when the last ComfyUI tab closes, or "restart"
 LOCK_CHOICES = ("5", "15", "30", "60", "120", "180", "tabs", "restart")
@@ -109,6 +111,13 @@ def has_private_key():
     return (key_directory() / PRIVATE_KEY).is_file()
 
 
+def own_public_key():
+    """The public key of the stored private key in base64. Empty without one, and for one that was stored before this
+    was noted and has not been unlocked since."""
+    path = key_directory() / OWN_KEY
+    return path.read_text() if has_private_key() and path.is_file() else ""
+
+
 def has_public_key():
     return (key_directory() / PUBLIC_KEY).is_file()
 
@@ -135,6 +144,7 @@ def save_keys(public_text="", private_text="", new_password="", password=""):
     if new_password:
         salt = utils.random(pwhash.argon2id.SALTBYTES)
         _write(PRIVATE_KEY, base64.b64encode(salt + _password_box(new_password, salt).encrypt(bytes(key))).decode())
+        _write(OWN_KEY, _b64(key.public_key))
     if private_text.strip():
         lock()
     if public_text:
@@ -173,6 +183,7 @@ def unlock(password):
     global unlocked, unlocked_at
     unlocked = private_key(password)
     unlocked_at = time.monotonic()
+    _write(OWN_KEY, _b64(unlocked.public_key))
 
 
 def lock():

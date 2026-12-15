@@ -19,8 +19,13 @@ export const keyLine = (state) => `Private key: ${state.keys ? `stored, ${state.
 
 export const encryptsLine = (state) => `Save Image encrypts: ${state.encryption ? 'on' : 'off'}`
 
-// folders are listed and counted only while the key is open
+// folders are browsed, decrypted and upgraded only while the key is open
 export const folderEnabled = (state) => state.unlocked
+// the public key does the encrypting, so that much of the folder form needs no unlocking
+export const canEncrypt = (state) => state.unlocked || state.encryption
+export const folderNote = (state) => state.encryption
+  ? 'Locked: you can still encrypt. Unlock to decrypt, upgrade or browse.'
+  : 'Unlock to use folders.'
 
 // with no private key the keys are what is needed first
 export const keysOpen = (state) => !state.keys

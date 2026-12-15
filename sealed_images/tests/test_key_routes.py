@@ -364,11 +364,11 @@ class FolderRoutesTest(TempKeysTest):
         self.assertEqual((busy, cancel), (409, True))
         self.assertEqual((job["cancelled"], job["done"], job["total"]), (True, 1, 3))
 
-    def test_browse_and_count_need_the_key_unlocked(self):
-        browse = ("GET", f"/suaveplan/folder?action=encrypt", None), ("GET", f"/suaveplan/folder/browse?path={self.temp}", None)
+    def test_browsing_and_counting_what_is_sealed_need_the_key_unlocked(self):
+        browse = ("GET", "/suaveplan/folder?action=decrypt", None), ("GET", f"/suaveplan/folder/browse?path={self.temp}", None)
         sealed_keys.lock()
 
-        self.assertEqual([status for status, _ in send(*browse)], [423, 423])
+        self.assertEqual([status for status, _ in send(*browse, ("GET", "/suaveplan/folder?action=upgrade", None))], [423] * 3)
 
         sealed_keys.unlock("pw")
         [(count, _), (status, listing)] = send(*browse)
@@ -402,25 +402,74 @@ class FolderRoutesTest(TempKeysTest):
         self.assertEqual(status, 400)
         self.assertIn("exe", answer["error"])
 
-    def test_encrypt_and_upgrade_use_the_unlocked_key_and_decrypt_asks_for_the_password(self):
+    def assert_the_private_key_opens(self, path):
+        sealed_keys.unlock("pw")
+        self.assertEqual(sealed_keys.open_file(sealed_file.parse(path.read_bytes())), b"hello")
+
+    def test_encrypts_while_locked_as_the_public_key_does_it(self):
+        folder_settings.set_settings(hide_names=False)
         sealed_keys.lock()
 
-        # a password cannot stand in for the unlocked key, and nothing is touched
-        locked = send(change_folder("encrypt"), change_folder("upgrade"), change_folder("encrypt", password="pw"))
+        found, status, job = self.run_action("encrypt")
 
-        self.assertEqual(locked, [(423, {"error": key_routes.LOCKED})] * 3)
+        # no file is named to whoever asks while it is locked
+        self.assertEqual((found["count"], found["extensions"], found["samples"]), (1, {"png": 1}, []))
+        self.assertEqual((status, job["done"], job["failed"]), (200, 1, []))
+        self.assertFalse(sealed_keys.is_unlocked())
+        self.assert_the_private_key_opens(self.output / "a.png")
+
+    def test_a_public_key_alone_encrypts_a_folder(self):
+        folder_settings.set_settings(hide_names=False)
+        sealed_keys.clear_key("private", "pw")
+
+        _, status, job = self.run_action("encrypt")
+
+        self.assertEqual((status, job["done"], job["failed"]), (200, 1, []))
+        self.assertTrue(is_sealed(self.output / "a.png"))
+
+    def test_while_locked_too_the_public_key_must_be_the_private_keys(self):
+        other = base64.b64encode(bytes(PrivateKey.generate().public_key)).decode()
+        sealed_keys.save_keys(public_text=other, password="pw")
+        sealed_keys.lock()
+
+        [(status, answer)] = send(change_folder("encrypt"))
+
+        self.assertEqual(status, 400)
+        self.assertIn("public key", answer["error"])
         self.assertEqual((self.output / "a.png").read_bytes(), b"hello")
-        self.assertFalse(key_routes.folder_job["running"])
+
+    def test_a_key_stored_before_its_public_key_was_noted_is_unlocked_once_first(self):
+        folder_settings.set_settings(hide_names=False)
+        (sealed_keys.key_directory() / sealed_keys.OWN_KEY).unlink()
+        sealed_keys.lock()
+
+        [(status, answer)] = send(change_folder("encrypt"))
+
+        self.assertEqual(status, 423)
+        self.assertIn("once", answer["error"])
+        self.assertEqual((self.output / "a.png").read_bytes(), b"hello")
 
         sealed_keys.unlock("pw")
-        folder_settings.set_settings(hide_names=False)
-        send(change_folder("encrypt"))
-        self.wait_for_the_job()
-        self.assertTrue(is_sealed(self.output / "a.png"))
+        sealed_keys.lock()
+        self.run_action("encrypt")
 
-        # an unlocked key does not stand in for the password of a decrypt either
+        self.assert_the_private_key_opens(self.output / "a.png")
+
+    def test_upgrade_needs_the_unlocked_key_and_decrypt_the_password(self):
+        (self.output / "old.png").write_bytes(sealed_samples.sealed_format1(b"hello"))
+        sealed_keys.lock()
+
+        # a password cannot stand in for the unlocked key
+        locked = send(change_folder("upgrade"), change_folder("upgrade", password="pw"))
+
+        self.assertEqual(locked, [(423, {"error": key_routes.LOCKED})] * 2)
+        self.assertEqual(sealed_file.parse((self.output / "old.png").read_bytes()).version, 1)
+        self.assertFalse(key_routes.folder_job["running"])
+
+        # nor an unlocked key for the password of a decrypt
+        sealed_keys.unlock("pw")
         self.assertEqual(send(change_folder("decrypt", password="nope")), [(403, {"error": "Wrong password."})])
-        self.assertTrue(is_sealed(self.output / "a.png"))
+        self.assertTrue(is_sealed(self.output / "old.png"))
 
     def test_leaves_the_folder_alone_when_it_should(self):
         [(status, answer)] = send(change_folder("encrypt"), server=comfy_server(queued=1))

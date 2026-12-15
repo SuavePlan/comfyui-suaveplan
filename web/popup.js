@@ -3,7 +3,8 @@ import { app } from '../../scripts/app.js'
 import { chooseFolder } from './folder_browser.js'
 import { ask, keyState, refreshButtons, watchLock } from './keys.js'
 import {
-  LOCK_CHOICES, confirmation, encryptsLine, folderEnabled, jobSummary, keyLine, keysOpen, nothingToChange, statusLine
+  LOCK_CHOICES, canEncrypt, confirmation, encryptsLine, folderEnabled, folderNote, jobSummary, keyLine, keysOpen,
+  nothingToChange, statusLine
 } from './popup_model.js'
 
 // The popup behind the key button in the top bar: opening the key, the folder jobs, and the keys themselves
@@ -57,11 +58,11 @@ const MARKUP = `
 
   <section data-section="folder">
     <h3>Folder</h3>
-    <p data-folder-note>Unlock to use folders.</p>
+    <p data-folder-note></p>
     <fieldset data-folder-controls>
       <div class="row">
         <input class="grow" type="text" name="folder" aria-label="Folder" spellcheck="false" placeholder="ComfyUI's output folder">
-        <button type="button" data-action="browse">Browse…</button>
+        <button type="button" data-action="browse" data-needs-unlock>Browse…</button>
       </div>
       <div class="row">
         <label class="inline"><input type="checkbox" name="subfolders" checked> Include subfolders</label>
@@ -74,8 +75,8 @@ const MARKUP = `
       <div class="row"><label class="inline">Skip files over <input type="number" name="max_mb" min="1" step="1"> MB</label></div>
       <div class="row">
         <button type="button" data-action="encrypt">Encrypt folder</button>
-        <button type="button" data-action="decrypt">Decrypt folder</button>
-        <button type="button" data-action="upgrade">Upgrade sealed files</button>
+        <button type="button" data-action="decrypt" data-needs-unlock>Decrypt folder</button>
+        <button type="button" data-action="upgrade" data-needs-unlock>Upgrade sealed files</button>
       </div>
     </fieldset>
     <div class="row" data-job hidden><span data-progress></span><button type="button" data-action="cancel">Cancel</button></div>
@@ -179,7 +180,9 @@ async function openPopup() {
     $('[data-key-line]').textContent = keyLine(state)
     $('[data-encrypts-line]').textContent = encryptsLine(state)
     $('[data-folder-note]').hidden = folderEnabled(state)
-    $('[data-folder-controls]').disabled = !folderEnabled(state)
+    $('[data-folder-note]').textContent = folderNote(state)
+    $('[data-folder-controls]').disabled = !canEncrypt(state)
+    for (const element of $$('[data-needs-unlock]')) element.disabled = !folderEnabled(state)
     // the folder box starts as the output folder, each time the popup opens
     if (folderEnabled(state) && !box('folder').value && !filling) {
       filling = true

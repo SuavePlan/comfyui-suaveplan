@@ -128,8 +128,9 @@ def _change_file(path, action, key, hide_names):
         info = sealed_file.Info(name, stat.st_mtime_ns, stat.st_atime_ns, salt)
         thumbnail = thumbnails.of_file(data, name)
         changed = sealed_file.seal_file(sealed_keys.public_key_bytes(), data, info, thumbnail)
-        # the original is only replaced by something the private key is seen to open
-        _check(changed, key, data, info, thumbnail)
+        # with the private key at hand, the original is only replaced by something it is seen to open
+        if key:
+            _check(changed, key, data, info, thumbnail)
         target = os.path.join(folder, package)
     sealed_keys.write_whole(target, changed, times)
     # a crash before this leaves both files
@@ -139,6 +140,7 @@ def _change_file(path, action, key, hide_names):
 
 def change_files(folder, paths, action, key, hide_names, progress):
     """Encrypt or decrypt paths, counting in progress["done"] and listing in progress["failed"].
+    key is the private key, or None to encrypt while it is locked.
     Stops after the file in hand when progress["cancel"] is set."""
     for number, path in enumerate(paths, 1):
         try:

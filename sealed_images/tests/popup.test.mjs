@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  LOCK_CHOICES, confirmation, crumbs, encryptsLine, folderEnabled, formatSize, jobSummary, keyLine, keysOpen, nothingToChange,
-  statusLine
+  LOCK_CHOICES, canEncrypt, confirmation, crumbs, encryptsLine, folderEnabled, folderNote, formatSize, jobSummary, keyLine,
+  keysOpen, nothingToChange, statusLine
 } from '../../web/popup_model.js'
 
 const NO_KEYS = { keys: false, unlocked: false, encryption: false }
@@ -19,6 +19,12 @@ test('says where the keys stand', () => {
 test('opens the folder only while unlocked, and the keys when there are none', () => {
   assert.deepEqual([NO_KEYS, LOCKED, UNLOCKED].map(folderEnabled), [false, false, true])
   assert.deepEqual([NO_KEYS, LOCKED, UNLOCKED].map(keysOpen), [true, false, false])
+})
+
+test('lets a folder be encrypted with only the public key, and says what still needs unlocking', () => {
+  assert.deepEqual([NO_KEYS, LOCKED, UNLOCKED].map(canEncrypt), [false, true, true])
+  assert.equal(folderNote(LOCKED), 'Locked: you can still encrypt. Unlock to decrypt, upgrade or browse.')
+  assert.equal(folderNote(NO_KEYS), 'Unlock to use folders.')
 })
 
 test('offers the lock times in words, shortest first', () => {

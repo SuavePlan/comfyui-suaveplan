@@ -126,13 +126,16 @@ async def folder_state(request):
     answer = dict(folder_job)
     action = request.query.get("action")
     if action:
-        if not sealed_keys.is_unlocked():
+        unlocked = sealed_keys.is_unlocked()
+        # what would be encrypted is counted without the key, but saying whose a sealed file is takes it
+        if not unlocked and action != "encrypt":
             return error(LOCKED, 423)
         folder = check_folder(request.query.get("folder") or folder_paths.get_output_directory())
         settings = folder_settings.get_settings()
         found = await asyncio.to_thread(scan, folder, action, settings["types"], request.query.get("subfolders") != "0",
-                                        settings["max_mb"] * MB, sealed_keys.unlocked_public_key())
-        samples = [os.path.relpath(path, folder).replace(os.sep, "/") for path in found["paths"][:3]]
+                                        settings["max_mb"] * MB, sealed_keys.unlocked_public_key() if unlocked else None)
+        # while locked no file is named to whoever can reach the server
+        samples = [os.path.relpath(path, folder).replace(os.sep, "/") for path in found["paths"][:3 if unlocked else 0]]
         # only Encrypt has a size limit: what Decrypt skips is counted in other_key
         answer["found"] = {"folder": folder, "count": len(found["paths"]), "bytes": found["bytes"], "extensions": found["extensions"],
                            "over_limit": len(found["skipped"]) if action == "encrypt" else 0,
@@ -149,13 +152,20 @@ async def change_folder(request):
         key = await asyncio.to_thread(sealed_keys.private_key, typed["password"])
     elif sealed_keys.is_unlocked():
         key = sealed_keys.unlocked_key()
+    elif action == "encrypt":
+        # the public key does the encrypting, so this needs no password
+        key = None
+        if sealed_keys.has_private_key() and not sealed_keys.own_public_key():
+            return error("Unlock the key once, so that SuavePlan can check your public key goes with it. "
+                         "After that, encrypting needs no password.", 423)
     else:
         return error(LOCKED, 423)
-    # the key that decrypts, or that must open what gets encrypted
-    public_key = bytes(key.public_key)
-    if action != "decrypt" and sealed_keys.public_key() != base64.b64encode(public_key).decode():
+    # of the private key, from the key itself or from the note of it. Without one here, it is kept somewhere else.
+    own = base64.b64encode(bytes(key.public_key)).decode() if key else sealed_keys.own_public_key()
+    if action != "decrypt" and own and sealed_keys.public_key() != own:
         return error("Encrypting and upgrading need the public key that belongs to your private key. Press Set public key "
                      "with its box empty to fill it in.")
+    public_key = bytes(key.public_key) if key else sealed_keys.public_key_bytes()
     folder = check_folder(typed.get("folder") or folder_paths.get_output_directory())
     settings = folder_settings.get_settings()
     if folder_job["running"]:
